@@ -17,6 +17,7 @@ const publicUserSelect = {
   role: true,
   createdAt: true,
   updatedAt: true,
+  emailVerified: true,
 } as const;
 
 // Create a new student account.
