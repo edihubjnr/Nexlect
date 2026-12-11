@@ -65,6 +65,7 @@ model EmailVerificationToken {
 model AuthSession {
   id               String    @id @default(cuid())
   userId           String
+  familyId         String
   refreshTokenHash String    @unique
   expiresAt        DateTime
   revokedAt        DateTime?
@@ -76,5 +77,19 @@ model AuthSession {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model OAuthTransaction {
+  id           String       @id @default(cuid())
+  provider     AuthProvider
+  stateHash    String       @unique
+  nonce        String
+  codeVerifier String
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
   @@index([expiresAt])
 }

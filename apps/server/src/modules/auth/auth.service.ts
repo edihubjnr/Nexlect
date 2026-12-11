@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from '../../utils/password.util.js';
 import {
   generateAccessToken,
   generateRefreshToken,
+  generateSessionFamilyId,
   getExpirationDate,
   hashToken,
 } from '../../utils/token.util.js';
@@ -252,13 +253,14 @@ export async function login(input: {
 
   const refreshToken = generateRefreshToken();
 
-  await prisma.authSession.create({
-    data: {
-      userId: user.id,
-      refreshTokenHash: hashToken(refreshToken),
-      expiresAt: getExpirationDate(env.JWT_REFRESH_EXPIRES_IN),
-    },
-  });
+await prisma.authSession.create({
+  data: {
+    userId: user.id,
+    familyId: generateSessionFamilyId(),
+    refreshTokenHash: hashToken(refreshToken),
+    expiresAt: getExpirationDate(env.JWT_REFRESH_EXPIRES_IN),
+  },
+});
 
   return {
     user: {
@@ -333,6 +335,7 @@ export async function refreshSession(rawRefreshToken: string) {
     await transaction.authSession.create({
       data: {
         userId: session.user.id,
+        familyId: generateSessionFamilyId(),
         refreshTokenHash: hashToken(newRefreshToken),
         expiresAt: newSessionExpiry,
       },
@@ -361,5 +364,39 @@ export async function logout(rawRefreshToken?: string) {
     data: {
       revokedAt: new Date(),
     },
+  });
+}
+
+
+/**
+ * Sends a fresh verification email for an existing account.
+ *
+ * Used by social registration when the provider does not
+ * supply an explicitly verified email claim.
+ */
+export async function sendAccountVerificationEmail(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      firstName: true,
+      email: true,
+      emailVerified: true,
+    },
+  });
+
+  if (!user || user.emailVerified) {
+    return;
+  }
+
+  const token = await createVerificationToken(user.id);
+
+  const verificationUrl = new URL('/verify-email', env.CLIENT_URL);
+  verificationUrl.searchParams.set('token', token);
+
+  await sendVerificationEmail({
+    email: user.email,
+    firstName: user.firstName,
+    verificationUrl: verificationUrl.toString(),
   });
 }

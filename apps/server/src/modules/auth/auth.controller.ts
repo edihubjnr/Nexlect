@@ -22,6 +22,17 @@ import {
   verifyEmailSchema,
 } from './auth.validation.js';
 
+import {
+  startGoogleAuthentication,
+  completeGoogleAuthentication,
+} from './providers/google.provider.js';
+
+import {
+  startMicrosoftAuthentication,
+  completeMicrosoftAuthentication,
+} from './providers/microsoft.provider.js';
+import { env } from '../../config/env.js';
+
 export async function registerUser(req: Request, res: Response) {
   const input = registerSchema.parse(req.body);
   const user = await register(input);
@@ -50,11 +61,7 @@ export async function loginUser(req: Request, res: Response) {
 
   const result = await login(input);
 
-  setAuthCookies(
-    res,
-    result.accessToken,
-    result.refreshToken,
-  );
+  setAuthCookies(res, result.accessToken, result.refreshToken);
 
   return res.status(200).json({
     success: true,
@@ -79,11 +86,7 @@ export async function refreshUserSession(req: Request, res: Response) {
 
   const result = await refreshSession(refreshToken);
 
-  setAuthCookies(
-    res,
-    result.accessToken,
-    result.refreshToken,
-  );
+  setAuthCookies(res, result.accessToken, result.refreshToken);
 
   return res.status(200).json({
     success: true,
@@ -94,9 +97,7 @@ export async function refreshUserSession(req: Request, res: Response) {
 export async function logoutUser(req: Request, res: Response) {
   const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
 
-  await logout(
-    typeof refreshToken === 'string' ? refreshToken : undefined,
-  );
+  await logout(typeof refreshToken === 'string' ? refreshToken : undefined);
 
   clearAuthCookies(res);
 
@@ -115,4 +116,64 @@ export async function resendVerification(req: Request, res: Response) {
     success: true,
     message: result.message,
   });
+}
+
+export async function googleLogin(_req: Request, res: Response) {
+  const authorizationUrl = await startGoogleAuthentication();
+
+  return res.redirect(302, authorizationUrl);
+}
+
+export async function googleCallback(req: Request, res: Response) {
+  const callbackUrl = new URL(
+    req.originalUrl,
+    env.GOOGLE_CALLBACK_URL,
+  );
+
+  const result = await completeGoogleAuthentication(callbackUrl);
+
+  if (result.requiresEmailVerification) {
+    return res.redirect(
+      302,
+      `${env.AUTH_SUCCESS_REDIRECT_URL}?verification=pending`,
+    );
+  }
+
+  setAuthCookies(
+    res,
+    result.accessToken,
+    result.refreshToken,
+  );
+
+  return res.redirect(302, env.AUTH_SUCCESS_REDIRECT_URL);
+}
+
+export async function microsoftLogin(_req: Request, res: Response) {
+  const authorizationUrl = await startMicrosoftAuthentication();
+
+  return res.redirect(302, authorizationUrl);
+}
+
+export async function microsoftCallback(req: Request, res: Response) {
+  const callbackUrl = new URL(
+    req.originalUrl,
+    env.MICROSOFT_CALLBACK_URL,
+  );
+
+  const result = await completeMicrosoftAuthentication(callbackUrl);
+
+  if (result.requiresEmailVerification) {
+    return res.redirect(
+      302,
+      `${env.AUTH_SUCCESS_REDIRECT_URL}?verification=pending`,
+    );
+  }
+
+  setAuthCookies(
+    res,
+    result.accessToken,
+    result.refreshToken,
+  );
+
+  return res.redirect(302, env.AUTH_SUCCESS_REDIRECT_URL);
 }

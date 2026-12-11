@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 
 import { env } from '../config/env.js';
@@ -118,4 +118,11 @@ export function generateRefreshToken(): string {
  */
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+/**
+ * Generates a unique identifier for a refresh-token session family.
+ */
+export function generateSessionFamilyId(): string {
+  return randomUUID();
 }

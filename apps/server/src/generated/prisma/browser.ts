@@ -32,3 +32,13 @@ export type AuthAccount = Prisma.AuthAccountModel
  * 
  */
 export type EmailVerificationToken = Prisma.EmailVerificationTokenModel
+/**
+ * Model AuthSession
+ * 
+ */
+export type AuthSession = Prisma.AuthSessionModel
+/**
+ * Model OAuthTransaction
+ * 
+ */
+export type OAuthTransaction = Prisma.OAuthTransactionModel
