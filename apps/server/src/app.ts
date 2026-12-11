@@ -3,8 +3,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
-import userRouter from './modules/user/user.routes.js';
 import { errorHandler } from './middlewares/error.middleware.js';
+import authRouter from './modules/auth/auth.routes.js';
 
 const app = express();
 
@@ -25,7 +25,7 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 app.use(cookieParser());
 
 // User API routes
-app.use('/api/v1/users', userRouter);
+app.use('/api/v1/auth', authRouter);
 
 // API health-check endpoint
 app.get('/api/v1/health', (_req, res) => {
