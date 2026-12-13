@@ -14,6 +14,7 @@ import {
 import { sendVerificationEmail } from '../../services/email.service.js';
 
 import type { RegisterInput } from './auth.types.js';
+import { rotateRefreshToken } from './session.service.js';
 
 const verificationTokenExpiry = env.EMAIL_VERIFICATION_EXPIRES_IN;
 
@@ -281,72 +282,20 @@ await prisma.authSession.create({
  * The previous session is revoked before a replacement
  * session is created.
  */
+
+/**
+ * Rotates a refresh token securely.
+ *
+ * Security behavior:
+ * - Every rotation preserves the original session family.
+ * - A previously revoked token triggers family-wide revocation.
+ * - Concurrent refresh requests cannot both rotate the same token.
+ * - Expired or invalid tokens are rejected.
+ */
 export async function refreshSession(rawRefreshToken: string) {
-  const tokenHash = hashToken(rawRefreshToken);
-  const now = new Date();
-
-  const session = await prisma.authSession.findUnique({
-    where: { refreshTokenHash: tokenHash },
-    include: {
-      user: {
-        select: {
-          id: true,
-          role: true,
-        },
-      },
-    },
-  });
-
-  if (
-    !session ||
-    session.revokedAt ||
-    session.expiresAt <= now
-  ) {
-    throw new AppError('Invalid or expired refresh token.', 401);
-  }
-
-  const newRefreshToken = generateRefreshToken();
-
-  const accessToken = generateAccessToken({
-    id: session.user.id,
-    role: session.user.role,
-  });
-
-  const newSessionExpiry = getExpirationDate(
-    env.JWT_REFRESH_EXPIRES_IN,
-  );
-
-  await prisma.$transaction(async (transaction) => {
-    const revoked = await transaction.authSession.updateMany({
-      where: {
-        id: session.id,
-        revokedAt: null,
-        expiresAt: { gt: now },
-      },
-      data: {
-        revokedAt: now,
-      },
-    });
-
-    if (revoked.count !== 1) {
-      throw new AppError('Invalid or expired refresh token.', 401);
-    }
-
-    await transaction.authSession.create({
-      data: {
-        userId: session.user.id,
-        familyId: generateSessionFamilyId(),
-        refreshTokenHash: hashToken(newRefreshToken),
-        expiresAt: newSessionExpiry,
-      },
-    });
-  });
-
-  return {
-    accessToken,
-    refreshToken: newRefreshToken,
-  };
+  return rotateRefreshToken(rawRefreshToken);
 }
+
 
 /**
  * Revokes the current refresh session.
