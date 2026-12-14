@@ -1,10 +1,10 @@
+
 import * as oidc from 'openid-client';
 import { AuthProvider } from '../../../generated/prisma/enums.js';
 
 import { prisma } from '../../../config/database.js';
 import { env } from '../../../config/env.js';
 import { AppError } from '../../../utils/app-error.js';
-import {  } from '../../../utils/token.util.js';
 
 import {
   generateAccessToken,
@@ -47,6 +47,15 @@ type OAuthCompletionResult =
 
 function getProviderEnum(provider: OAuthProvider): AuthProvider {
   return provider === 'google' ? AuthProvider.GOOGLE : AuthProvider.MICROSOFT;
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'P2002'
+  );
 }
 
 /**
@@ -144,15 +153,6 @@ export async function completeOAuth(
     throw new AppError('The identity provider returned an invalid identity.', 401);
   }
 
-  const emailValue = claims.email;
-
-  if (typeof emailValue !== 'string' || !emailValue.includes('@')) {
-    throw new AppError('The identity provider did not provide a usable email address.', 400);
-  }
-
-  const email = emailValue.trim().toLowerCase();
-  const emailVerified = claims.email_verified === true;
-
   const providerEnum = getProviderEnum(provider);
 
   // Identify returning users using the provider's stable subject ID.
@@ -169,7 +169,19 @@ export async function completeOAuth(
   let user = existingAccount?.user;
 
   if (!user) {
-    // Never automatically link an existing account by email.
+    // A new provider identity must supply a usable email address.
+    const emailValue = claims.email;
+
+    if (typeof emailValue !== 'string' || !emailValue.includes('@')) {
+      throw new AppError(
+        'The identity provider did not provide a usable email address.',
+        400,
+      );
+    }
+
+    const email = emailValue.trim().toLowerCase();
+
+    // Do not automatically link an existing Nexlect account by email.
     const existingUser = await prisma.user.findUnique({
       where: { email },
       select: { id: true },
@@ -185,44 +197,74 @@ export async function completeOAuth(
     const fullName = typeof claims.name === 'string' ? claims.name.trim() : '';
 
     const firstName =
-      typeof claims.given_name === 'string'
-        ? claims.given_name
+      typeof claims.given_name === 'string' && claims.given_name.trim()
+        ? claims.given_name.trim()
         : fullName.split(/\s+/)[0] || 'Nexlect';
 
     const lastName =
-      typeof claims.family_name === 'string'
-        ? claims.family_name
+      typeof claims.family_name === 'string' && claims.family_name.trim()
+        ? claims.family_name.trim()
         : fullName.split(/\s+/).slice(1).join(' ') || 'User';
 
-    user = await prisma.user.create({
-      data: {
-        firstName,
-        lastName,
-        email,
-        emailVerified,
-        authAccounts: {
-          create: {
+    // Only accept Google's explicit verified-email claim.
+    // Microsoft users complete Nexlect's own email verification.
+    const emailVerified = provider === 'google' && claims.email_verified === true;
+
+    try {
+      user = await prisma.user.create({
+        data: {
+          firstName,
+          lastName,
+          email,
+          emailVerified,
+          authAccounts: {
+            create: {
+              provider: providerEnum,
+              providerAccountId: claims.sub,
+            },
+          },
+        },
+      });
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) {
+        throw error;
+      }
+
+      // Another callback may have created this provider identity concurrently.
+      const concurrentlyCreatedAccount = await prisma.authAccount.findUnique({
+        where: {
+          provider_providerAccountId: {
             provider: providerEnum,
             providerAccountId: claims.sub,
           },
         },
-      },
-    });
-
-    if (!emailVerified) {
-      await sendAccountVerificationEmail(user.id);
-
-      return {
-        requiresEmailVerification: true,
-        user: {
-          id: user.id,
-          email: user.email,
+        include: {
+          user: true,
         },
-      };
+      });
+
+      if (!concurrentlyCreatedAccount) {
+        throw new AppError(
+          'An account with this email already exists. Sign in using your existing method before linking another provider.',
+          409,
+        );
+      }
+
+      user = concurrentlyCreatedAccount.user;
     }
   }
 
-  if (!user.emailVerified && emailVerified) {
+  // A provider can verify an existing Nexlect email only when the
+  // returned address matches the email already stored in Nexlect.
+  const returnedEmail =
+    typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';
+
+  const trustedEmailVerification =
+    provider === 'google' &&
+    claims.email_verified === true &&
+    returnedEmail === user.email.toLowerCase();
+
+  if (!user.emailVerified && trustedEmailVerification) {
     user = await prisma.user.update({
       where: { id: user.id },
       data: { emailVerified: true },
@@ -270,3 +312,4 @@ export async function completeOAuth(
     refreshToken,
   };
 }
+

@@ -1,6 +1,8 @@
-import { beforeAll } from 'vitest';
+import { afterAll, beforeEach } from 'vitest';
 
-beforeAll(() => {
+import { prisma } from '../src/config/database.js';
+
+function assertTestDatabase(): void {
   const databaseUrl = process.env.DATABASE_URL;
 
   if (!databaseUrl) {
@@ -10,6 +12,33 @@ beforeAll(() => {
   const databaseName = new URL(databaseUrl).pathname.replace(/^\/+/, '');
 
   if (databaseName !== 'nexlect_test_db') {
-    throw new Error(`Tests must use nexlect_test_db. Received: ${databaseName}`);
+    throw new Error(`Unsafe test database: ${databaseName}. Expected nexlect_test_db.`);
   }
+}
+
+assertTestDatabase();
+
+/**
+ * Removes test records before every test.
+ *
+ * Delete dependent records before their parent users
+ * to respect PostgreSQL foreign-key constraints.
+ */
+beforeEach(async () => {
+  assertTestDatabase();
+
+  await prisma.$transaction([
+    prisma.oAuthTransaction.deleteMany(),
+    prisma.authSession.deleteMany(),
+    prisma.emailVerificationToken.deleteMany(),
+    prisma.authAccount.deleteMany(),
+    prisma.user.deleteMany(),
+  ]);
+});
+
+/**
+ * Disconnects Prisma after the test suite finishes.
+ */
+afterAll(async () => {
+  await prisma.$disconnect();
 });
