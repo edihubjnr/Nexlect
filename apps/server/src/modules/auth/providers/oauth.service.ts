@@ -156,15 +156,17 @@ export async function completeOAuth(
   const providerEnum = getProviderEnum(provider);
 
   // Identify returning users using the provider's stable subject ID.
-  const existingAccount = await prisma.authAccount.findFirst({
-    where: {
+const existingAccount = await prisma.authAccount.findUnique({
+  where: {
+    provider_providerAccountId: {
       provider: providerEnum,
       providerAccountId: claims.sub,
     },
-    include: {
-      user: true,
-    },
-  });
+  },
+  include: {
+    user: true,
+  },
+});
 
   let user = existingAccount?.user;
 

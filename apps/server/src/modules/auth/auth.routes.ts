@@ -16,20 +16,40 @@ import {
   microsoftCallback,
 } from './auth.controller.js';
 
+import {
+  registrationLimiter,
+  loginLimiter,
+  emailVerificationLimiter,
+  resendVerificationLimiter,
+  refreshLimiter,
+  oauthInitiationLimiter,
+} from '../../middlewares/rate-limit.middleware.js';
+
 const authRouter = Router();
 
-authRouter.post('/register', requireTrustedOrigin, registerUser);
-authRouter.post('/verify-email', requireTrustedOrigin, verifyUserEmail);
-authRouter.post('/resend-verification', requireTrustedOrigin, resendVerification);
-authRouter.post('/login', requireTrustedOrigin, loginUser);
-authRouter.post('/refresh', requireTrustedOrigin, refreshUserSession);
+authRouter.post('/register', registrationLimiter, requireTrustedOrigin, registerUser);
+
+authRouter.post('/verify-email', emailVerificationLimiter, requireTrustedOrigin, verifyUserEmail);
+
+authRouter.post(
+  '/resend-verification',
+  resendVerificationLimiter,
+  requireTrustedOrigin,
+  resendVerification,
+);
+
+authRouter.post('/login', loginLimiter, requireTrustedOrigin, loginUser);
+
+authRouter.post('/refresh', refreshLimiter, requireTrustedOrigin, refreshUserSession);
+
 authRouter.post('/logout', requireTrustedOrigin, logoutUser);
 
-authRouter.get('/google', googleLogin);
+authRouter.get('/google', oauthInitiationLimiter, googleLogin);
+
 authRouter.get('/google/callback', googleCallback);
 
-authRouter.get('/microsoft', microsoftLogin);
+authRouter.get('/microsoft', oauthInitiationLimiter, microsoftLogin);
+
 authRouter.get('/microsoft/callback', microsoftCallback);
 
 export default authRouter;
-

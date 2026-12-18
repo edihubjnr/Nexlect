@@ -37,14 +37,18 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 export default defineConfig({
-  test: {
-    environment: 'node',
-    include: ['tests/**/*.test.ts'],
-    setupFiles: ['./tests/setup.ts'],
-    testTimeout: 15000,
-    hookTimeout: 15000,
-    fileParallelism: false,
-    clearMocks: true,
-    restoreMocks: true,
-  },
+test: {
+  environment: 'node',
+  include: ['tests/**/*.test.ts'],
+  setupFiles: ['./tests/setup.ts'],
+  testTimeout: 15000,
+  hookTimeout: 15000,
+
+  // Integration tests share one database, so run them sequentially.
+  fileParallelism: false,
+  maxWorkers: 1,
+
+  clearMocks: true,
+  restoreMocks: true,
+},
 });
