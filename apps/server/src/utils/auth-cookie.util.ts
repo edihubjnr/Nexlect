@@ -1,5 +1,5 @@
 import type { CookieOptions, Response } from 'express';
-
+import { durationToMilliseconds } from './token.util.js';
 import { env } from '../config/env.js';
 
 export const ACCESS_COOKIE_NAME = 'nexlect_access';
@@ -24,12 +24,12 @@ const refreshCookieOptions: CookieOptions = {
 export function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
   res.cookie(ACCESS_COOKIE_NAME, accessToken, {
     ...accessCookieOptions,
-    maxAge: 15 * 60 * 1000,
+    maxAge: durationToMilliseconds(env.JWT_EXPIRES_IN),
   });
 
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
     ...refreshCookieOptions,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: durationToMilliseconds(env.JWT_REFRESH_EXPIRES_IN),
   });
 }
 

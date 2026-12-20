@@ -1,5 +1,5 @@
 import { afterAll, beforeEach } from 'vitest';
-
+import { resetAuthRateLimitsForTests } from '../src/middlewares/rate-limit.middleware.js';
 import { prisma } from '../src/config/database.js';
 
 function assertTestDatabase(): void {
@@ -26,6 +26,8 @@ assertTestDatabase();
  */
 beforeEach(async () => {
   assertTestDatabase();
+
+  resetAuthRateLimitsForTests();
 
   await prisma.$transaction([
     prisma.oAuthTransaction.deleteMany(),

@@ -1,12 +1,16 @@
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 const fifteenMinutes = 15 * 60 * 1000;
+const testClientKey = 'nexlect-vitest-client';
 
 /**
  * Creates a rate limiter for authentication endpoints.
  *
  * Standard rate-limit headers are enabled.
  * Legacy X-RateLimit headers are disabled.
+ *
+ * In tests, requests share a predictable client key so that
+ * the test setup can reset their counters between test cases.
  */
 function createAuthRateLimiter(limit: number, message: string) {
   return rateLimit({
@@ -14,6 +18,10 @@ function createAuthRateLimiter(limit: number, message: string) {
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+
+    keyGenerator: (req) =>
+      process.env.NODE_ENV === 'test' ? testClientKey : ipKeyGenerator( String(req.ip)),
+
     message: {
       success: false,
       status: 'fail',
@@ -51,3 +59,26 @@ export const oauthInitiationLimiter = createAuthRateLimiter(
   10,
   'Too many authentication attempts. Please try again later.',
 );
+
+/**
+ * Resets authentication rate-limit counters between integration tests.
+ * Does nothing outside the test environment.
+ */
+export function resetAuthRateLimitsForTests(): void {
+  if (process.env.NODE_ENV !== 'test') {
+    return;
+  }
+
+  const limiters = [
+    registrationLimiter,
+    loginLimiter,
+    emailVerificationLimiter,
+    resendVerificationLimiter,
+    refreshLimiter,
+    oauthInitiationLimiter,
+  ];
+
+  for (const limiter of limiters) {
+    limiter.resetKey(testClientKey);
+  }
+}

@@ -6,17 +6,23 @@ import { verifyAccessToken } from '../utils/token.util.js';
 
 /**
  * Ensures that a request has a valid access token.
+ *
+ * Bearer credentials take precedence over cookies when explicitly supplied.
+ * This supports native clients while retaining cookie authentication for web.
  */
 export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+  const authorizationHeader = req.get('authorization');
+  const bearerMatch = authorizationHeader?.match(/^Bearer(?:\s+(.*))?$/i);
+  const hasBearerCredentials = bearerMatch !== undefined && bearerMatch !== null;
+
+  const bearerToken = bearerMatch?.[1]?.trim();
   const cookieToken = req.cookies?.[ACCESS_COOKIE_NAME];
 
-  const authorizationHeader = req.headers.authorization;
-
-  const bearerToken = authorizationHeader?.startsWith('Bearer ')
-    ? authorizationHeader.slice(7)
-    : undefined;
-
-  const token = typeof cookieToken === 'string' ? cookieToken : bearerToken;
+  const token = hasBearerCredentials
+    ? bearerToken
+    : typeof cookieToken === 'string'
+      ? cookieToken
+      : undefined;
 
   if (!token) {
     return next(new AppError('Authentication is required.', 401));
