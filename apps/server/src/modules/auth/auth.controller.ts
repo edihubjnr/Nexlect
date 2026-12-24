@@ -20,6 +20,8 @@ import {
   registerSchema,
   resendVerificationSchema,
   verifyEmailSchema,
+  mobileRefreshSchema,
+  mobileLogoutSchema,
 } from './auth.validation.js';
 
 import {
@@ -31,7 +33,63 @@ import {
   startMicrosoftAuthentication,
   completeMicrosoftAuthentication,
 } from './providers/microsoft.provider.js';
+
 import { env } from '../../config/env.js';
+import { durationToMilliseconds } from '../../utils/token.util.js';
+
+function createMobileTokenResponse(result: {
+  accessToken: string;
+  refreshToken: string;
+}) {
+  return {
+    tokenType: 'Bearer' as const,
+    accessToken: result.accessToken,
+    refreshToken: result.refreshToken,
+    accessTokenExpiresIn: durationToMilliseconds(env.JWT_EXPIRES_IN) / 1000,
+    refreshTokenExpiresIn:
+      durationToMilliseconds(env.JWT_REFRESH_EXPIRES_IN) / 1000,
+  };
+}
+
+export async function mobileLoginUser(req: Request, res: Response) {
+  const input = loginSchema.parse(req.body);
+
+  const result = await login(input);
+
+  return res.status(200).json({
+    success: true,
+    message: 'You have signed in successfully.',
+    data: {
+      user: result.user,
+      tokens: createMobileTokenResponse(result),
+    },
+  });
+}
+
+export async function mobileRefreshUser(req: Request, res: Response) {
+  const input = mobileRefreshSchema.parse(req.body);
+
+  const result = await refreshSession(input.refreshToken);
+
+  return res.status(200).json({
+    success: true,
+    message: 'Your session has been refreshed.',
+    data: {
+      tokens: createMobileTokenResponse(result),
+    },
+  });
+}
+
+export async function mobileLogoutUser(req: Request, res: Response) {
+  const input = mobileLogoutSchema.parse(req.body);
+
+  await logout(input.refreshToken);
+
+  return res.status(200).json({
+    success: true,
+    message: 'You have signed out successfully.',
+  });
+}
 
 export async function registerUser(req: Request, res: Response) {
   const input = registerSchema.parse(req.body);

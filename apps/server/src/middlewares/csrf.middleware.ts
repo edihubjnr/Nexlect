@@ -15,24 +15,19 @@ export function requireTrustedOrigin(req: Request, _res: Response, next: NextFun
     return next(new AppError('Cross-origin request rejected.', 403));
   }
 
-  // If an Origin header exists, it must match our configured web client.
+  // Any supplied Origin must match the configured web client.
   if (origin !== undefined && origin !== trustedOrigin) {
     return next(new AppError('Untrusted request origin.', 403));
   }
-
 
   const hasAuthCookie =
     typeof req.cookies?.[ACCESS_COOKIE_NAME] === 'string' ||
     typeof req.cookies?.[REFRESH_COOKIE_NAME] === 'string';
 
-  const hasBearerToken = /^Bearer\s+\S+$/i.test(req.get('authorization') ?? '');
-
-  // Cookie authentication requires a trusted Origin.
-  // Explicit Bearer authentication does not depend on browser Origin headers.
-  if (hasAuthCookie && !hasBearerToken && origin === undefined) {
-    return next(
-      new AppError('Request origin is required for cookie authentication.', 403),
-    );
+  // Cookie-authenticated requests always require a trusted Origin.
+  // Bearer headers must not bypass this check when cookies are present.
+  if (hasAuthCookie && origin === undefined) {
+    return next(new AppError('Request origin is required for cookie authentication.', 403));
   }
 
   next();

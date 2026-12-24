@@ -113,17 +113,20 @@ describe('requireTrustedOrigin middleware', () => {
     );
   });
 
-  it('allows Bearer authentication without Origin even when an access cookie exists', () => {
-    const next = runMiddleware(
-      {
-        authorization: 'Bearer mobile-access-token',
-      },
-      { [ACCESS_COOKIE_NAME]: 'stale-cookie-token' },
-    );
+it('rejects requests without Origin when an access cookie exists, even with a Bearer token', () => {
+  const next = runMiddleware(
+    { authorization: 'Bearer mobile-access-token' },
+    { [ACCESS_COOKIE_NAME]: 'stale-cookie-token' },
+  );
 
-    expect(next).toHaveBeenCalledOnce();
-    expect(next).toHaveBeenCalledWith();
-  });
+  expect(next).toHaveBeenCalledOnce();
+  expect(next).toHaveBeenCalledWith(
+    expect.objectContaining({
+      statusCode: 403,
+      message: 'Request origin is required for cookie authentication.',
+    }),
+  );
+});
 
   it('rejects cross-site requests even when they provide a Bearer token', () => {
     const next = runMiddleware({

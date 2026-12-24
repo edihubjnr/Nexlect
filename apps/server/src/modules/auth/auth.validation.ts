@@ -46,3 +46,18 @@ export const loginSchema = z.object({
 export type RegisterSchema = z.infer<typeof registerSchema>;
 export type VerifyEmailSchema = z.infer<typeof verifyEmailSchema>;
 export type LoginSchema = z.infer<typeof loginSchema>;
+
+
+const mobileRefreshTokenSchema = z
+  .string()
+  .min(32, 'Refresh token is required.')
+  .max(256, 'Invalid refresh token.')
+  .regex(/^[A-Za-z0-9_-]+$/, 'Invalid refresh token.');
+
+export const mobileRefreshSchema = z.object({
+  refreshToken: mobileRefreshTokenSchema,
+});
+
+export const mobileLogoutSchema = z.object({
+  refreshToken: mobileRefreshTokenSchema,
+});

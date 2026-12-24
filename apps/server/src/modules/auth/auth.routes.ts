@@ -25,6 +25,12 @@ import {
   oauthInitiationLimiter,
 } from '../../middlewares/rate-limit.middleware.js';
 
+import {
+  mobileLoginUser,
+  mobileRefreshUser,
+  mobileLogoutUser,
+} from './auth.controller.js';
+
 const authRouter = Router();
 
 authRouter.post('/register', registrationLimiter, requireTrustedOrigin, registerUser);
@@ -51,5 +57,26 @@ authRouter.get('/google/callback', googleCallback);
 authRouter.get('/microsoft', oauthInitiationLimiter, microsoftLogin);
 
 authRouter.get('/microsoft/callback', microsoftCallback);
+
+// Native mobile authentication endpoints.
+authRouter.post(
+  '/mobile/login',
+  loginLimiter,
+  requireTrustedOrigin,
+  mobileLoginUser,
+);
+
+authRouter.post(
+  '/mobile/refresh',
+  refreshLimiter,
+  requireTrustedOrigin,
+  mobileRefreshUser,
+);
+
+authRouter.post(
+  '/mobile/logout',
+  requireTrustedOrigin,
+  mobileLogoutUser,
+);
 
 export default authRouter;
