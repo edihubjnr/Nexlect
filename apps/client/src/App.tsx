@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter } from 'react-router';
 
 import AppRoutes from './routes/index';
+import { AuthProvider } from './contexts/AuthContext';
 
 export type Theme = 'light' | 'dark';
 
@@ -12,9 +13,7 @@ function getInitialTheme(): Theme {
     return savedTheme;
   }
 
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function App() {
@@ -26,14 +25,14 @@ function App() {
   }, [theme]);
 
   const toggleTheme = () => {
-    setTheme((currentTheme) =>
-      currentTheme === 'light' ? 'dark' : 'light',
-    );
+    setTheme((currentTheme) => (currentTheme === 'light' ? 'dark' : 'light'));
   };
 
   return (
     <BrowserRouter>
-      <AppRoutes theme={theme} onToggleTheme={toggleTheme} />
+      <AuthProvider>
+        <AppRoutes theme={theme} onToggleTheme={toggleTheme} />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

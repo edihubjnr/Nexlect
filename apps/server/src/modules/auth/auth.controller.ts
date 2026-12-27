@@ -7,6 +7,7 @@ import {
 } from '../../utils/auth-cookie.util.js';
 
 import {
+  getCurrentUser,
   login,
   logout,
   refreshSession,
@@ -36,6 +37,7 @@ import {
 
 import { env } from '../../config/env.js';
 import { durationToMilliseconds } from '../../utils/token.util.js';
+import { AppError } from '../../utils/app-error.js';
 
 function createMobileTokenResponse(result: {
   accessToken: string;
@@ -234,4 +236,19 @@ export async function microsoftCallback(req: Request, res: Response) {
   );
 
   return res.redirect(302, env.AUTH_SUCCESS_REDIRECT_URL);
+}
+
+// Get the currently authenticated user's profile
+export async function getCurrentUserProfile(req: Request, res: Response) {
+  if (!req.user) {
+    throw new AppError('Authentication is required.', 401);
+  }
+
+  const user = await getCurrentUser(req.user.id);
+
+  return res.status(200).json({
+    success: true,
+    message: 'Authenticated user retrieved successfully.',
+    data: { user },
+  });
 }

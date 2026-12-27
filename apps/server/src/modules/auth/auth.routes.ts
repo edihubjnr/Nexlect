@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { requireTrustedOrigin } from '../../middlewares/csrf.middleware.js';
+import { authenticate } from '../../middlewares/auth.middleware.js';
+
 import {
   loginUser,
   logoutUser,
@@ -7,13 +9,14 @@ import {
   registerUser,
   resendVerification,
   verifyUserEmail,
-} from './auth.controller.js';
-
-import {
+  getCurrentUserProfile,
   googleLogin,
   googleCallback,
   microsoftLogin,
   microsoftCallback,
+  mobileLoginUser,
+  mobileRefreshUser,
+  mobileLogoutUser,
 } from './auth.controller.js';
 
 import {
@@ -25,13 +28,9 @@ import {
   oauthInitiationLimiter,
 } from '../../middlewares/rate-limit.middleware.js';
 
-import {
-  mobileLoginUser,
-  mobileRefreshUser,
-  mobileLogoutUser,
-} from './auth.controller.js';
-
 const authRouter = Router();
+
+authRouter.get('/me', authenticate, getCurrentUserProfile);
 
 authRouter.post('/register', registrationLimiter, requireTrustedOrigin, registerUser);
 
@@ -59,24 +58,10 @@ authRouter.get('/microsoft', oauthInitiationLimiter, microsoftLogin);
 authRouter.get('/microsoft/callback', microsoftCallback);
 
 // Native mobile authentication endpoints.
-authRouter.post(
-  '/mobile/login',
-  loginLimiter,
-  requireTrustedOrigin,
-  mobileLoginUser,
-);
+authRouter.post('/mobile/login', loginLimiter, requireTrustedOrigin, mobileLoginUser);
 
-authRouter.post(
-  '/mobile/refresh',
-  refreshLimiter,
-  requireTrustedOrigin,
-  mobileRefreshUser,
-);
+authRouter.post('/mobile/refresh', refreshLimiter, requireTrustedOrigin, mobileRefreshUser);
 
-authRouter.post(
-  '/mobile/logout',
-  requireTrustedOrigin,
-  mobileLogoutUser,
-);
+authRouter.post('/mobile/logout', requireTrustedOrigin, mobileLogoutUser);
 
 export default authRouter;

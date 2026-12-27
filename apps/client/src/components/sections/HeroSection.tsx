@@ -33,12 +33,12 @@ function HeroSection() {
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" className="gap-2" onClick={() => navigate('/register')}>
+            <Button size="lg" className="gap-2 cursor-pointer" onClick={() => navigate('/register')}>
               Get started
               <ArrowRight size={18} />
             </Button>
 
-            <Button size="lg" variant="outline" onClick={() => navigate('/login')}>
+            <Button size="lg" variant="outline" className="cursor-pointer" onClick={() => navigate('/login')}>
               Explore your community
             </Button>
           </div>

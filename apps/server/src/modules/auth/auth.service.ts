@@ -349,3 +349,31 @@ export async function sendAccountVerificationEmail(userId: string) {
     verificationUrl: verificationUrl.toString(),
   });
 }
+
+/**
+ * Retrieves the safe profile of an authenticated user.
+ *
+ * Authentication credentials and password hashes are never returned.
+ */
+export async function getCurrentUser(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      studentId: true,
+      department: true,
+      emailVerified: true,
+      role: true,
+      createdAt: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError('Your account could not be found.', 401);
+  }
+
+  return user;
+}
